@@ -66,7 +66,7 @@
     </div>
 
     <header class="nav" :class="{ scrolled }">
-      <div class="brand" @click="scrollToId('top')">
+      <div class="brand" role="button" tabindex="0" aria-label="回到顶部" @click="scrollToId('top')" @keydown.enter.prevent="scrollToId('top')" @keydown.space.prevent="scrollToId('top')">
         <SchoolBrand class="school-logo nav-school-logo" />
         <span class="brand-text">
           <strong>实训室进组选拔平台</strong>
@@ -356,7 +356,6 @@ import SchoolBrand from '@/components/SchoolBrand.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import type { FormInstance, FormRules, InputInstance } from 'element-plus'
-import { ElMessage } from 'element-plus'
 import RobotScene from '@/components/RobotScene.vue'
 import { stages, ROLE_HOME } from '@/config/stages'
 import { useAuthStore } from '@/stores/auth'
@@ -479,7 +478,7 @@ const roleCards = [
 const faqs = [
   {
     q: '一个学生可以填报几个志愿？',
-    a: '最多 3 个平行志愿，志愿之间不设先后优先级；是否服从实训室内部调剂、是否服从学院统筹调剂为两项独立意愿，需要分别选择。'
+    a: '可填 1 至 3 个平行志愿，志愿之间不设先后优先级。是否服从实训室内部调剂、是否服从学院统筹调剂为两项独立意愿，需要分别选择。'
   },
   {
     q: '拟录取是怎么确认的？',
@@ -696,7 +695,6 @@ async function submit() {
     if (data.user.mustChangePassword) {
       await router.replace('/change-password')
     } else {
-      ElMessage.success(`欢迎回来，${data.user.realName}`)
       await router.replace(ROLE_HOME[data.activeRole] || '/')
     }
   } catch (error) {

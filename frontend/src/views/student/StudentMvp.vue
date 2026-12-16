@@ -1,6 +1,7 @@
 <template>
   <section v-loading="loading" class="student-page" :class="{ 'portal-home': page === 'dashboard' }" aria-live="polite">
-    <header class="page-header">
+    <WorkspaceCover v-if="page === 'dashboard'" :title="title" />
+    <header v-else class="page-header">
       <h1>{{ title }}</h1>
     </header>
     <el-alert v-if="failed" type="error" show-icon :closable="false" title="暂时无法读取选拔数据" />
@@ -100,6 +101,7 @@
 </template>
 
 <script setup lang="ts">
+import WorkspaceCover from '@/components/WorkspaceCover.vue'
 import WorkspaceShortcuts from '@/components/WorkspaceShortcuts.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'

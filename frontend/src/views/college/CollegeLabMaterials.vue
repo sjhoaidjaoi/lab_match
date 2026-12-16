@@ -231,7 +231,7 @@ onMounted(load)
 </script>
 
 <style scoped>
-.lab-materials { display: grid; gap: 18px; }
+.lab-materials { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
 .header-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .header-tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .year-select { width: 168px; }
@@ -277,7 +277,7 @@ onMounted(load)
 .lab-metrics span { font-size: 11px; color: var(--lm-text-secondary); }
 .lab-metrics b { font-size: 17px; color: var(--lm-text); font-variant-numeric: tabular-nums; }
 .lab-completeness { display: grid; gap: 6px; font-size: 12px; color: var(--lm-text-secondary); }
-.lab-card-foot { display: flex; justify-content: flex-end; gap: 8px; }
+.lab-card-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .empty-block { grid-column: 1 / -1; }
 .dialog-hint { margin: 0 0 0 96px; font-size: 12px; color: var(--lm-text-secondary); }
 .drawer-toolbar { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
@@ -286,7 +286,12 @@ onMounted(load)
   .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 640px) {
-  .stat-grid { grid-template-columns: minmax(0, 1fr); }
+  .stat-card { padding: 12px; }
+  .lab-card { padding: 12px; grid-template-columns: minmax(0, 1fr); }
+  .lab-card-foot .el-button, .header-tools .el-button { margin-inline: 0; }
+  .toolbar .el-radio-group { display: grid; grid-template-columns: repeat(2, 1fr); width: 100%; }
+  .toolbar :deep(.el-radio-button__inner) { width: 100%; }
+  .lab-metrics div { padding-inline: 2px; }
   .card-grid { grid-template-columns: minmax(0, 1fr); }
 }
 </style>

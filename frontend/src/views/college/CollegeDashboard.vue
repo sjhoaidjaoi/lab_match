@@ -1,24 +1,17 @@
 <template>
   <div class="portal-home page dash">
-    <header class="page-header dash-head">
-      <div class="head-main">
-        <p class="kicker">学院工作台</p>
-        <h1 class="dash-title">{{ dashboard?.batch?.batchName || (dashboard ? '暂无选拔批次' : '全院选拔总览') }}</h1>
-        <p class="dash-sub">
-          <template v-if="dashboard?.batch">
-            {{ dashboard.batch.academicYear }} · {{ batchStatusText }}
-            <template v-if="stopped">　停止原因：{{ dashboard.batch.stopReason || '未填写' }}</template>
-          </template>
-          <template v-else-if="dashboard">请先在「选拔批次」中创建本学年批次，再配置八阶段时间</template>
-        </p>
-      </div>
-      <div class="head-actions">
-        <el-tag v-if="stopped" type="danger" effect="plain" round>本次选拔已停止</el-tag>
-        <el-button v-if="dashboard && !dashboard.batch" type="primary" @click="router.push('/college/batches')">去创建批次</el-button>
+    <WorkspaceCover title="学院工作台" :metrics="metrics">
+      <template v-if="dashboard?.batch">
+        {{ dashboard.batch.batchName }} · {{ dashboard.batch.academicYear }} · {{ batchStatusText }}
+        <span v-if="stopped">停止原因：{{ dashboard.batch.stopReason || '未填写' }}</span>
+      </template>
+      <template v-else-if="dashboard">暂无选拔批次，请创建批次后配置八阶段时间。</template>
+      <template #actions>
+        <RouterLink class="cover-link" to="/college/batches">{{ dashboard?.batch ? '批次管理' : '创建批次' }} <span>↗</span></RouterLink>
+        <StageStatus v-if="dashboard?.batch" />
         <el-button text :loading="loading" @click="load()">刷新</el-button>
-        <el-button v-if="dashboard?.batch" text @click="router.push('/college/batches')">批次管理</el-button>
-      </div>
-    </header>
+      </template>
+    </WorkspaceCover>
 
     <!-- 一、待处理事项 -->
     <section class="todo-block" :class="{ 'todo-quiet': dashboard && !todos.length }">
@@ -65,32 +58,7 @@
     </section>
 
     <details class="overview-details">
-      <summary>查看全院统计与选拔进度</summary>
-      <section class="metrics">
-        <article v-for="metric in metrics" :key="metric.label" class="metric">
-          <span class="metric-icon" :class="metric.tone" aria-hidden="true">
-            <svg v-if="metric.key === 'students'" viewBox="0 0 24 24" fill="none">
-              <circle cx="9" cy="8" r="3.2" stroke="currentColor" stroke-width="1.6" />
-              <path d="M3.6 19c.7-3 2.9-4.6 5.4-4.6S13.7 16 14.4 19" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-              <path d="M15.6 5.4a3 3 0 0 1 0 5.6M17 14.6c2 .5 3.3 2 3.7 4.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-            </svg>
-            <svg v-else-if="metric.key === 'teachers'" viewBox="0 0 24 24" fill="none">
-              <rect x="3" y="5" width="18" height="12" rx="2.2" stroke="currentColor" stroke-width="1.6" />
-              <path d="M7.5 9.5h6M7.5 13h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-              <path d="M8 20h8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-            </svg>
-            <svg v-else viewBox="0 0 24 24" fill="none">
-              <path d="M4 20V9.2l8-4.2 8 4.2V20" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
-              <path d="M9.5 20v-5.4h5V20" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
-              <path d="M4 20h16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-            </svg>
-          </span>
-          <span class="metric-body">
-            <span class="metric-value">{{ metric.value }}<em>{{ metric.unit }}</em></span>
-            <span class="metric-label">{{ metric.label }}</span>
-          </span>
-        </article>
-      </section>
+      <summary>查看八阶段与各实训室进度</summary>
 
       <!-- 三、八阶段选拔进度（复用登录页机器人） -->
       <section class="panel">
@@ -151,6 +119,8 @@
 </template>
 
 <script setup lang="ts">
+import WorkspaceCover from '@/components/WorkspaceCover.vue'
+import StageStatus from '@/components/StageStatus.vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -163,6 +133,7 @@ import { formatTime } from './shared'
 const router = useRouter()
 const dashboard = ref<CollegeDashboard | null>(null)
 const loading = ref(false)
+let refreshing = false
 let timer = 0
 
 const stopped = computed(() => dashboard.value?.batch?.status === 'STOPPED')
@@ -185,9 +156,9 @@ const todos = computed(() => dashboard.value?.todos || [])
 
 // 只保留三个全院指标，口径：有效学生 / 有效实训室教师 / 有效实训室
 const metrics = computed(() => [
-  { key: 'students', label: '全院学生总人数', value: dashboard.value?.overview?.students ?? 0, unit: '人', tone: 'tone-brand' },
-  { key: 'teachers', label: '实训室教师总人数', value: dashboard.value?.overview?.teachers ?? 0, unit: '人', tone: 'tone-warm' },
-  { key: 'labs', label: '实训室总个数', value: dashboard.value?.overview?.laboratories ?? 0, unit: '个', tone: 'tone-sand' }
+  { label: '全院学生', value: dashboard.value?.overview?.students },
+  { label: '实训室教师', value: dashboard.value?.overview?.teachers },
+  { label: '实训室', value: dashboard.value?.overview?.laboratories, unit: '个' }
 ])
 
 function stageStatusText(status?: string) {
@@ -201,12 +172,15 @@ function stageStatusText(status?: string) {
 }
 
 async function load(silent = false) {
+  if (refreshing || (silent && document.hidden)) return
+  refreshing = true
   if (!silent) loading.value = true
   try {
     dashboard.value = await collegeApi.dashboard()
   } catch {
     if (!silent) ElMessage.error('总览数据加载失败')
   } finally {
+    refreshing = false
     loading.value = false
   }
 }
@@ -222,19 +196,17 @@ onBeforeUnmount(() => window.clearInterval(timer))
 
 <style scoped>
 .dash { display: grid; gap: 22px; }
-.dash-head, .block-head, .panel-head, .head-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
-.kicker, .dash-sub, .todo-empty, .todo-desc, .panel-note, .metric-label { color: var(--workspace-muted); }
-.kicker, .dash-sub { margin: 0; font-size: 13px; }
-.dash-title { margin: 4px 0; font-size: clamp(24px, 2.2vw, 32px); }
+.block-head, .panel-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
+.todo-empty, .todo-desc, .panel-note { color: var(--workspace-muted); }
 .block-title { font-weight: 700; font-size: 18px; }
-.todo-block { border-block: 1px solid var(--portal-line); padding-block: 16px; }
+.todo-block { border: 1px solid var(--px-line); background: white; padding: 18px 24px; border-radius: var(--px-radius); }
 .todo-empty { margin: 8px 0 0; }
-.todo-quiet { display: flex; align-items: baseline; gap: 12px; border-top: 0; padding-block: 4px 12px; }
+.todo-quiet { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .todo-quiet .block-title { font-size: 15px; }
 .todo-quiet .todo-empty { margin: 0; font-size: 14px; }
-.business-directory h2 { margin: 0 0 8px; }
-.module-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: clamp(16px, 2.6vw, 48px); }
-.business-module { display: flex; align-items: flex-start; gap: 12px; padding: 20px 0 18px; border-top: 1px solid var(--portal-line); }
+.business-directory h2 { margin: 0 0 15px; }
+.module-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.business-module { display: flex; align-items: flex-start; gap: 12px; padding: 20px; border: 1px solid var(--px-line); border-radius: var(--px-radius); background: white; box-shadow: var(--px-shadow-card); }
 .module-icon { flex: none; margin-top: 2px; font-size: 21px; color: var(--lm-primary-dark); }
 .business-module h3 { margin: 0 0 8px; font-size: 17px; color: var(--workspace-ink); }
 .module-links, .utility-links { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 16px; }
@@ -259,12 +231,6 @@ onBeforeUnmount(() => window.clearInterval(timer))
 .overview-details { min-width: 0; }
 .overview-details summary { font-weight: 550; }
 .overview-details > section { margin-top: 24px; }
-.metrics { display: flex; flex-wrap: wrap; gap: 16px 40px; }
-.metric { display: flex; align-items: center; gap: 10px; }
-.metric-icon svg { width: 24px; color: var(--lm-primary-dark); }
-.metric-body { display: grid; gap: 3px; }
-.metric-value { font-size: 24px; font-weight: 700; }
-.metric-value em { font-size: 13px; font-weight: 400; font-style: normal; margin-inline-start: 4px; }
 .panel { min-width: 0; padding-top: 16px; border-top: 1px solid var(--portal-line); }
 .panel-head { margin-bottom: 12px; }
 .panel-note { margin: 6px 0 0; }

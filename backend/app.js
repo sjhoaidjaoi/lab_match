@@ -11,6 +11,18 @@ const app = express()
 const PORT = process.env.PORT || 8080
 
 // ============ 基础中间件 ============
+app.disable('x-powered-by')
+app.use((_req, res, next) => {
+  res.set('X-Content-Type-Options', 'nosniff')
+  res.set('Referrer-Policy', 'strict-origin-when-cross-origin')
+  next()
+})
+// 个人资料、志愿与面试结果不写入浏览器或代理缓存。静态资源仍可正常缓存。
+app.use('/api', (_req, res, next) => {
+  res.set('Cache-Control', 'private, no-store')
+  next()
+})
+
 // CORS：设置 CORS_ORIGIN（逗号分隔）后只放行白名单来源。
 // 未设置时沿用「反射来源」的开发期默认值；生产环境应显式配置白名单。
 const corsOrigins = String(process.env.CORS_ORIGIN || '')

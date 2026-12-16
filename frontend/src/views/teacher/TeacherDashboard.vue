@@ -1,29 +1,25 @@
 <template>
   <div class="portal-home page">
-    <div class="page-header">
-      <div class="header-row">
-        <div>
-          <h2 class="page-title">教师工作台</h2>
-          <p class="page-desc">{{ stats?.lab?.name || '实训室选拔' }}</p>
-        </div>
-        <el-button :loading="loading" @click="load">刷新</el-button>
-      </div>
-    </div>
-
+    <WorkspaceCover title="教师工作台" :metrics="metrics">
+      {{ stats?.lab?.name || (labId ? '实训室选拔' : '未绑定实训室') }}
+      <template #actions>
+        <StageStatus />
+        <el-button v-if="labId" round :loading="loading" @click="load">刷新</el-button>
+      </template>
+    </WorkspaceCover>
     <WorkspaceShortcuts title="教师业务" :items="shortcuts" />
     <el-card v-if="!labId" shadow="never">
       <el-empty description="未绑定实训室" />
     </el-card>
-
-    <div v-else v-loading="loading">
-      <el-alert v-if="failed" type="warning" title="部分工作台数据暂未读取" :closable="false">
-        <el-button text @click="load">重新读取</el-button>
-      </el-alert>
-    </div>
+    <el-alert v-else-if="failed" type="warning" title="部分工作台数据暂未读取" :closable="false">
+      <el-button text @click="load">重新读取</el-button>
+    </el-alert>
   </div>
 </template>
 
 <script setup lang="ts">
+import WorkspaceCover from '@/components/WorkspaceCover.vue'
+import StageStatus from '@/components/StageStatus.vue'
 import { computed, onMounted, ref } from 'vue'
 import { labApi, type TeacherInvitationProgress, type LabStats } from '@/api/lab'
 import { useAuthStore } from '@/stores/auth'
@@ -36,6 +32,13 @@ const stats = ref<LabStats | null>(null)
 const progress = ref<TeacherInvitationProgress>()
 const loading = ref(false)
 const failed = ref(false)
+
+const metrics = computed(() => [
+  { label: '报名学生', value: stats.value?.applicationCount },
+  { label: '待面试', value: stats.value?.pendingInterview },
+  { label: '已面试', value: stats.value?.interviewed },
+  { label: '邀请待回复', value: progress.value?.invitations.filter(item => item.status === 'PENDING').length }
+])
 
 const shortcuts = computed(() => {
   const invitations = progress.value?.invitations
@@ -62,7 +65,3 @@ async function load() {
 
 onMounted(load)
 </script>
-
-<style scoped>
-.header-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
-</style>

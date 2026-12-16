@@ -1,5 +1,10 @@
 <template>
-  <div ref="dockRef" class="eba-dock" :class="{ open, 'has-hint': hintVisible, dragging }" :style="dockStyle">
+  <Teleport defer v-if="inHeader" to="#assistant-entry">
+    <button type="button" class="assistant-entry" aria-label="E宝助手" :aria-expanded="open" @click="toggle">
+      <img :src="standee" alt="" />
+    </button>
+  </Teleport>
+  <div ref="dockRef" class="eba-dock" :class="{ open, compact: inHeader, 'has-hint': hintVisible, dragging }" :style="dockStyle">
     <!-- ---------- 对话面板 ---------- -->
     <transition name="dock-panel">
       <section
@@ -61,6 +66,7 @@
     <!-- ---------- 桌宠本体 ---------- -->
     <button
       type="button"
+      v-show="!inHeader"
       class="mascot"
       :class="{ poke: poking, hidden: open, dragging }"
       :aria-expanded="open"
@@ -78,7 +84,7 @@
 
     <!-- ---------- 首次引导气泡 ---------- -->
     <transition name="dock-hint">
-      <div v-if="hintVisible" class="dock-hint" :class="{ 'hint-right': panelLayout.flipX }" role="status">
+      <div v-if="hintVisible && !inHeader" class="dock-hint" :class="{ 'hint-right': panelLayout.flipX }" role="status">
         <p>{{ hintText }}</p>
         <button type="button" aria-label="知道了" @click="dismissHint">✕</button>
       </div>
@@ -87,13 +93,17 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useEbaChat } from '@/composables/useEbaChat'
 import { assistantApi } from '@/api/assistant'
 import { briefLine, greetingFor, quickQuestions, roleOf } from '@/utils/ebaKnowledge'
 
 const auth = useAuthStore()
+const route = useRoute()
+const inHeader = computed(() => !route.path.endsWith('/dashboard'))
+watch(() => route.fullPath, close)
 const standee = `${import.meta.env.BASE_URL}brand/ebao-standee.png`
 
 const open = ref(false)
@@ -136,7 +146,7 @@ const panelLayout = computed(() => {
 
 const isMobile = computed(() => vw.value <= 600)
 /* 小屏面板是贴底抽屉，交给 CSS 定位，不再跟随坐标 */
-const panelStyle = computed(() => (isMobile.value ? undefined : { maxHeight: `${panelLayout.value.maxHeight}px` }))
+const panelStyle = computed(() => (isMobile.value || inHeader.value ? undefined : { maxHeight: `${panelLayout.value.maxHeight}px` }))
 
 const role = computed(() => roleOf(auth.currentRole, auth.roleName))
 const chips = computed(() => quickQuestions(role.value))
@@ -317,7 +327,7 @@ function onKeydown(event: KeyboardEvent) {
 function onOutside(event: MouseEvent) {
   if (!open.value) return
   const target = event.target as HTMLElement | null
-  if (target?.closest('.eba-dock')) return
+  if (target?.closest('.eba-dock, .assistant-entry')) return
   close()
 }
 
@@ -369,6 +379,33 @@ onBeforeUnmount(() => {
   width: 132px;
   height: 144px;
   pointer-events: none;
+}
+
+.assistant-entry {
+  display: grid;
+  place-items: center;
+  width: 37px;
+  height: 37px;
+  padding: 0;
+  background: #fff0df;
+  border: 1px solid var(--px-line);
+  border-radius: 50%;
+  cursor: pointer;
+  overflow: hidden;
+}
+.assistant-entry img { width: 52px; transform: translate(-8px, -5px); }
+.assistant-entry:hover { border-color: var(--px-accent); }
+@media (min-width: 601px) {
+  .eba-dock.compact .dock-panel {
+    position: fixed;
+    top: 85px;
+    right: 20px;
+    bottom: auto;
+    left: auto;
+    max-height: min(560px, calc(100dvh - 105px));
+    transform-origin: 100% 0;
+    background-color: #fffaf4f5;
+  }
 }
 
 /* ---------- 桌宠 ---------- */

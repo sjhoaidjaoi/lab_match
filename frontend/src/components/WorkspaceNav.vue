@@ -1,7 +1,9 @@
 <template>
   <header class="portal-header">
     <div class="header-inner">
-      <div class="account-line"><slot /></div>
+      <RouterLink class="home" :to="ROLE_HOME[role] || '/'" aria-label="软件学院工作台">
+        <SchoolBrand />
+      </RouterLink>
       <nav class="navbar" aria-label="工作台导航">
         <div class="navbar-scroll">
           <el-menu :default-active="activeMenuPath" router mode="horizontal" menu-trigger="click"
@@ -25,16 +27,38 @@
           </el-menu>
         </div>
       </nav>
+      <div class="account-line">
+        <button class="finder" type="button" aria-label="查找功能" title="查找功能 (Ctrl / ⌘ + K)" @click="open">
+          <el-icon><Search /></el-icon><kbd>{{ modifier }} K</kbd>
+        </button>
+        <div id="assistant-entry"></div>
+        <slot />
+      </div>
+      <el-dialog v-model="visible" title="查找功能" append-to-body width="520px" @opened="input?.focus()">
+        <el-input ref="input" v-model="query" placeholder="输入功能名称" clearable size="large"
+          @keydown.enter.prevent="selectFirst" />
+        <nav class="results" aria-label="功能列表">
+          <RouterLink v-for="item in results" :key="item.path" :to="item.path" @click="visible = false">
+            <el-icon><component :is="item.icon" /></el-icon>{{ item.title }}<small>{{ item.group }}</small>
+          </RouterLink>
+          <p v-if="!results.length">没有匹配的功能，请换个关键词。</p>
+        </nav>
+      </el-dialog>
     </div>
   </header>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useRoute } from 'vue-router'
-import { collegeModuleFor } from '@/router/collegeModules'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import type { InputInstance } from 'element-plus'
+import SchoolBrand from './SchoolBrand.vue'
+import { ROLE_HOME } from '@/config/stages'
+import { studentMvp } from '@/api/studentMvp'
+import { collegeModules, collegeModuleFor } from '@/router/collegeModules'
+import { useRoute, useRouter } from 'vue-router'
 import { menus } from '@/router/menus'
 
+const emit = defineEmits<{ search: [] }>()
 const props = defineProps<{ role: string }>()
 const route = useRoute()
 const currentMenus = computed(() => menus[props.role] ?? [])
@@ -48,36 +72,84 @@ const activeMenuPath = computed(() => {
   if (exact) return exact.path
   return items.sort((a, b) => b.path.length - a.path.length).find(item => route.path === item.path || route.path.startsWith(item.path + '/'))?.path ?? ''
 })
+
+const modifier = /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl'
+const router = useRouter()
+const input = ref<InputInstance>()
+const visible = ref(false)
+const query = ref('')
+const results = computed(() => {
+  const items = currentMenus.value.flatMap(group => (group.children || [group]).map(item => ({ ...item, group: group.children ? group.title : '' })))
+  if (props.role === 'COLLEGE_ADMIN') {
+    for (const module of collegeModules) {
+      for (const link of module.links) items.push({ ...link, group: module.title, icon: module.icon })
+    }
+  } else {
+    const student = props.role === 'STUDENT'
+    const prefix = student ? '/student' : ''
+    const group = '资料与服务'
+    if (!student || !studentMvp) items.push({ path: student ? '/student/messages' : '/announcements', title: student ? '消息通知' : '系统公告', icon: 'Bell', group })
+    items.push({ path: prefix + '/profile', title: '个人信息', icon: 'User', group },
+      { path: ROLE_HOME[props.role].replace('/dashboard', '/help'), title: '帮助与说明', icon: 'QuestionFilled', group })
+  }
+  const term = query.value.trim().toLowerCase()
+  return [...new Map(items.map(item => [item.path, item])).values()]
+    .filter(item => (item.group + item.title).toLowerCase().includes(term))
+})
+function open() {
+  emit('search')
+  query.value = ''
+  visible.value = true
+}
+function selectFirst(event: KeyboardEvent) {
+  if (event.isComposing || !results.value.length) return
+  visible.value = false
+  router.push(results.value[0].path)
+}
+function shortcut(event: KeyboardEvent) {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && !event.isComposing) {
+    if (Array.from(document.querySelectorAll('[aria-modal=true]')).some(dialog => dialog.getClientRects().length)) return
+    event.preventDefault()
+    open()
+  }
+}
+onMounted(() => window.addEventListener('keydown', shortcut))
+onUnmounted(() => window.removeEventListener('keydown', shortcut))
 </script>
 
 <style scoped>
-/* 顶栏：贴顶的暖白玻璃。原来是一条纯白横条 + 3px 橙边，视觉上像后台模板；
-   改成带环境模糊的纸面，并用一道渐变细线收住顶部品牌色。 */
 .portal-header {
   position: sticky;
   top: 0;
   z-index: 20;
   flex: none;
-  background-color: rgba(255, 253, 249, .9);
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, .95), rgba(255, 251, 245, .82));
-  -webkit-backdrop-filter: blur(20px) saturate(170%);
-  backdrop-filter: blur(20px) saturate(170%);
-  border-bottom: 1px solid #e9e1d6;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, .9), 0 10px 28px -26px rgba(66, 45, 28, .55);
+  background: #fffcf7ed;
+  backdrop-filter: blur(18px);
+  border-bottom: 1px solid var(--px-line);
 }
-.portal-header::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  height: 2px;
-  background: linear-gradient(90deg, #c9450b 0%, #ef7a2c 38%, #f8b678 66%, rgba(248, 182, 120, 0) 96%);
+.header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: min(var(--portal-width), calc(100% - 2 * var(--workspace-gutter)));
+  min-height: 76px;
+  margin-inline: auto;
+  gap: 8px;
 }
-.header-inner { width: min(var(--portal-width), calc(100% - 2 * var(--workspace-gutter))); margin-inline: auto; }
-.account-line { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 20px; min-height: 76px; padding-block: 12px 10px; }
-
-.navbar { position: relative; }
+#assistant-entry:empty { display: none; }
+.home, .account-line, .finder { display: flex; align-items: center; }
+.account-line { gap: 12px; }
+.finder { background: transparent; color: #353432; border: 1px solid var(--px-line); border-radius: 20px; padding: 0 12px; height: 36px; gap: 8px; font-size: 17px; cursor: pointer; }
+.finder:hover { background: #fff; border-color: var(--px-accent-2); }
+kbd { font: 600 11px var(--font-grotesk); color: var(--px-muted); }
+.results { margin-top: 12px; overflow: auto; max-height: min(48dvh, 400px); }
+.results a { display: flex; align-items: center; gap: 12px; padding: 12px; color: #262729; border-radius: 10px; }
+.results a:hover, .results a:focus-visible, .results:not(:has(:hover,:focus-visible)) a:first-child { background: #fff3e8; }
+.results small { margin-left: auto; color: #71655d; }
+.results .el-icon { color: #bf420b; }
 .nav-menu {
   --el-menu-bg-color: transparent;
+  --el-menu-active-color: #fff;
   --el-menu-hover-bg-color: #fff6ec;
   --el-menu-horizontal-height: 46px;
   gap: 2px;
@@ -99,22 +171,42 @@ const activeMenuPath = computed(() => {
 .nav-menu > :deep(.el-menu-item.is-active),
 .nav-menu > :deep(.el-sub-menu.is-active > .el-sub-menu__title) {
   border-color: transparent;
-  background: linear-gradient(180deg, #fff8f0, #fdeedd);
-  color: #b83f08;
-  font-weight: 700;
-  box-shadow: inset 0 0 0 1px #f3d8bf, 0 1px 2px rgba(66, 45, 28, .05);
+  background: #191b1e;
+  color: white;
+  font-weight: 600;
 }
+.nav-menu > :deep(.el-menu-item.is-active .el-icon),
+.nav-menu > :deep(.el-sub-menu.is-active .el-icon:first-child) { color: #ffa468; }
 .nav-menu :deep(.el-icon) { width: 1em; margin-right: 7px; font-size: 15px; }
 .nav-menu :deep(.el-sub-menu__icon-arrow) { position: static; width: 1em; flex: none; margin: 0 0 0 5px; }
-@media (max-width: 640px) {
-  .account-line { gap: 4px 8px; min-height: 0; padding-block: 10px 6px; }
-  .nav-menu { height: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 4px; }
+@media (max-width: 1180px) {
+  kbd { display: none; }
+  .finder { padding: 0 9px; }
+  .account-line { gap: 6px; }
+  .navbar { min-width: 0; }
+  .navbar-scroll { overflow-x: auto; }
   .nav-menu > :deep(.el-menu-item),
-  .nav-menu > :deep(.el-sub-menu > .el-sub-menu__title) {
-    justify-content: flex-start;
-    padding-inline: 10px;
-    height: 36px;
-    margin-block: 2px;
-  }
+  .nav-menu > :deep(.el-sub-menu > .el-sub-menu__title) { padding-inline: 9px; }
+}
+@media (max-width: 1060px) {
+  .header-inner { flex-wrap: wrap; padding-block: 8px 4px; row-gap: 2px; }
+  .navbar { order: 3; width: 100%; }
+  .navbar-scroll { overflow-x: auto; scrollbar-width: thin; }
+  .nav-menu { width: max-content; }
+}
+@media (max-width: 570px) {
+  .nav-menu > :deep(.el-menu-item),
+  .nav-menu > :deep(.el-sub-menu > .el-sub-menu__title) { font-size: 13px; padding-inline: 8px; height: 34px; }
+  .nav-menu :deep(.el-icon:not(.el-sub-menu__icon-arrow)) { display: none; }
+  .nav-menu :deep(.el-sub-menu__icon-arrow) { font-size: 12px; margin-left: 2px; }
+  .nav-menu { --el-menu-horizontal-height: 42px; }
+  .header-inner { min-height: 0; }
+}
+@media (max-width: 520px) {
+  .header-inner:has(.role-select) .home :deep(.school-brand__type) { display: none; }
+}
+@media (max-width: 380px) {
+  .header-inner:has(#assistant-entry:not(:empty)) .home :deep(.school-brand__type) { display: none; }
+  .account-line { gap: 3px; }
 }
 </style>

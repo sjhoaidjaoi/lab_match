@@ -11,7 +11,9 @@ export const useCycleStore = defineStore('cycle', {
   getters: {
     stages: (state): StageInfo[] => state.batch?.stages ?? [],
     currentStage: (state): StageInfo | undefined =>
+      state.batch?.stages?.find(s => s.stageNumber === state.batch?.currentStage?.no) ??
       state.batch?.stages?.find((s) => s.stageStatus === 'IN_PROGRESS') ??
+      state.batch?.stages?.find((s) => s.stageStatus === 'PAUSED') ??
       state.batch?.stages?.find((s) => s.stageStatus === 'NOT_STARTED'),
     // --- 兼容旧组件的 getter ---
     /** 当前活跃批次（别名） */

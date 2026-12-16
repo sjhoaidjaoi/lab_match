@@ -16,7 +16,6 @@ export default defineConfig({
       output: {
         manualChunks: {
           'vendor-vue': ['vue', 'vue-router', 'pinia'],
-          'vendor-element': ['element-plus', '@element-plus/icons-vue'],
           'vendor-livekit': ['livekit-client'],
           'vendor-three': ['three'],
           'vendor-xlsx': ['xlsx']
