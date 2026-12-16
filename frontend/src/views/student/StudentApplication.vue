@@ -5,10 +5,10 @@
       <p v-if="batch">{{ batch.batchName }}</p>
     </header>
     <el-alert v-if="loadError" title="填报数据加载失败，请重新加载" type="error" :closable="false"><el-button text @click="load">重试</el-button></el-alert>
-    <el-alert v-if="!record && !open" type="info" show-icon :closable="false" :title="windowHint" />
+    <el-alert v-if="!loading && !loadError && !record && !open && !preferences.length" type="info" show-icon :closable="false" :title="windowHint" />
     <el-card v-if="!record && !preferences.length" shadow="never">
       <h2>平行志愿</h2>
-      <p>最多选择三个不同的实训室，志愿之间没有优先级。</p>
+      <p>可填 1 至 3 个平行志愿，未选的志愿可留空。各志愿不分先后，提交后无法自行修改。</p>
       <p v-if="preferenceDeadline">填报截止 {{ formatDateTime(preferenceDeadline) }}</p>
       <p><RouterLink to="/student/announcement">查看各实训室项目及招新要求</RouterLink></p>
       <fieldset v-for="(choice, index) in draft.choices" :key="index" class="student-preference">
@@ -24,7 +24,7 @@
         </el-select>
         <small v-if="choice.hint">{{ choice.hint }}</small>
       </fieldset>
-      <el-form label-position="top" class="student-actions">
+      <el-form label-position="top" class="student-actions adjustment-choices">
         <el-form-item label="是否服从实训室内部调剂">
           <el-radio-group v-model="draft.internal" :disabled="!open || saving">
             <el-radio :value="true">服从</el-radio>
@@ -38,7 +38,7 @@
           </el-radio-group>
         </el-form-item>
       </el-form>
-      <fieldset class="student-preference">
+      <fieldset class="student-preference resume">
         <legend>个人简历（必填）</legend>
         <label>选择或更换简历（PDF、DOC、DOCX，10 MB 以内）
           <input type="file" accept=".pdf,.doc,.docx" :disabled="!open || saving || uploading" @change="uploadResume" />
@@ -115,18 +115,21 @@ const draft = reactive({
   college: null as boolean | null
 })
 
-const open = computed(() => !loading.value && !loadError.value && !preferences.value.length && batch.value?.currentStage?.key === 'PREFERENCE')
-const preferenceDeadline = computed(() => {
-  const stage = batch.value?.stages?.find((item) => item.stageKey === 'PREFERENCE')
-  return stage?.endTime ?? null
-})
+const preferenceStage = computed(() => batch.value?.stages?.find(item => item.stageNumber === 3))
+const preferenceDeadline = computed(() => preferenceStage.value?.endTime)
 const windowHint = computed(() => {
-  const stage = batch.value?.currentStage
-  if (!stage) return '当前不在志愿填报窗口'
-  if (stage.no < 3) return '志愿填报尚未开始'
-  if (stage.no > 3) return '志愿填报已结束，志愿已锁定'
-  return '当前不在志愿填报窗口'
+  if (!batch.value) return '暂无选拔批次'
+  if (batch.value.status === 'STOPPED') return '本次选拔已停止'
+  if (batch.value.status === 'COMPLETED' || batch.value.writable === false) return '本次选拔已结束'
+  switch (preferenceStage.value?.stageStatus) {
+    case 'IN_PROGRESS': return ''
+    case 'NOT_STARTED': return '志愿填报尚未开始，开放时间为 ' + formatDateTime(preferenceStage.value.startTime)
+    case 'PAUSED': return '志愿填报已暂停，请等待学院恢复'
+    case 'COMPLETED': return '志愿填报已结束，志愿已锁定'
+    default: return '当前批次尚未配置志愿填报阶段'
+  }
 })
+const open = computed(() => !loading.value && !loadError.value && !preferences.value.length && !windowHint.value)
 
 async function selectLab(choice: Choice) {
   choice.labTeacherId = undefined
@@ -150,15 +153,21 @@ async function selectLab(choice: Choice) {
 async function load() {
   loading.value = true
   const results = await Promise.allSettled([studentApi.labs(), studentApi.myPreferences(), studentApi.batchesCurrent(), recruitmentApi.draft()])
-  if (results[3].status === 'fulfilled') resume.value = results[3].value
+  resume.value = results[3].status === 'fulfilled' ? results[3].value : null
   loadError.value = results.some(result => result.status === 'rejected')
   if (results[0].status === 'fulfilled') labs.value = results[0].value
   else console.error('实训室读取失败', results[0].reason)
   if (results[1].status === 'fulfilled') {
     preferences.value = results[1].value
   } else console.error('志愿读取失败', results[1].reason)
-  if (results[2].status === 'fulfilled') batch.value = results[2].value
-  else console.error('批次读取失败', results[2].reason)
+  if (results[2].status === 'fulfilled') {
+    const next = results[2].value
+    if (batch.value && batch.value.id !== next?.id) {
+      draft.choices = Array.from({ length: 3 }, () => ({ teachers: [], loading: false, hint: '' }))
+      draft.internal = draft.college = null
+    }
+    batch.value = next
+  } else console.error('批次读取失败', results[2].reason)
   loading.value = false
 }
 
@@ -177,8 +186,28 @@ async function submit() {
   }
   saving.value = true
   try {
-    const accepted = await ElMessageBox.confirm('每批次只能提交一次，提交后无法自行修改。确认提交？', '确认提交志愿', { type: 'warning' }).then(() => true, () => false)
+    const summary = draft.choices.filter(choice => choice.laboratoryId).map(choice => {
+      const lab = labs.value.find(item => item.id === choice.laboratoryId)
+      const teacher = choice.teachers.find(item => item.id === choice.labTeacherId)
+      return (lab?.name || '实训室') + ' · ' + (teacher?.name || '导师')
+    })
+    summary.push('内部调剂：' + (draft.internal ? '服从' : '不服从') + '，跨室调剂：' + (draft.college ? '服从' : '不服从'),
+      '简历：' + resume.value.name, '每批次只能提交一次，提交后无法自行修改。')
+    const accepted = await ElMessageBox.confirm(summary.join('\n'), '核对平行志愿', {
+      confirmButtonText: '确认提交', cancelButtonText: '返回修改', customClass: 'preference-review'
+    }).then(() => true, () => false)
     if (!accepted) return
+    const latest = await studentApi.batchesCurrent()
+    if (latest?.id !== batch.value?.id) {
+      ElMessage.warning('选拔批次已切换，请重新核对填报信息')
+      await load()
+      return
+    }
+    batch.value = latest
+    if (!open.value) {
+      ElMessage.warning(windowHint.value || '当前暂不能提交')
+      return
+    }
     const result = await studentApi.submitPreferences({
       resumeId,
       choices,
@@ -197,3 +226,29 @@ async function submit() {
 
 onMounted(load)
 </script>
+
+<style scoped>
+:global(.preference-review .el-message-box__message p) { white-space: pre-line; overflow-wrap: anywhere; line-height: 1.9; }
+
+.student-preference {
+  padding: 14px 16px 18px;
+  margin: 18px 0;
+  background: #fffaf4;
+  border: 1px solid var(--px-line);
+}
+.student-preference legend { color: var(--lm-primary-dark); }
+.adjustment-choices { column-gap: 32px; }
+.adjustment-choices .el-form-item { margin-bottom: 0; }
+.resume { align-items: center; }
+.resume input { display: block; max-width: 100%; margin-top: 10px; }
+.resume input::file-selector-button {
+  border-radius: 18px;
+  padding: 7px 14px;
+  border: 1px solid #d8caba;
+  background: white;
+  margin-right: 10px;
+  color: var(--px-ink);
+}
+.resume input:enabled::file-selector-button { cursor: pointer; }
+.resume p { overflow-wrap: anywhere; }
+</style>

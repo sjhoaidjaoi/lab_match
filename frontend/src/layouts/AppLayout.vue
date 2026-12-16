@@ -1,23 +1,7 @@
 <template>
   <el-container direction="vertical" class="layout workspace-theme" :data-role="auth.currentRole">
 
-    <WorkspaceNav :role="auth.currentRole">
-      <RouterLink class="brand workspace-account" :to="ROLE_HOME[auth.currentRole] || '/'">
-        <SchoolBrand class="workspace-logo" />
-        <div class="brand-text">
-          <span class="brand-name">实训室进组选拔平台</span>
-          <span class="brand-sub">{{ auth.roleName }} · LAB MATCH</span>
-        </div>
-      </RouterLink>
-
-      <div class="stage-pill">
-        <el-icon class="stage-pill-icon"><Clock /></el-icon>
-        <span class="stage-pill-label">当前阶段</span>
-        <span class="stage-pill-name">{{ cycleStore.currentStage?.stageName || (cycleStore.loading ? '读取中' : '暂无阶段') }}</span>
-        <el-tag v-if="cycleStore.currentStage" size="small" effect="light" :type="stageTagType">{{ stageStatusLabel }}</el-tag>
-        <span v-if="stageCountdown" class="stage-pill-countdown">{{ stageCountdown }}</span>
-      </div>
-
+    <WorkspaceNav @search="accountMenu?.handleClose()" :role="auth.currentRole">
       <div class="topbar-right">
         <el-select
           v-if="auth.hasMultipleRoles"
@@ -35,8 +19,8 @@
             :value="role.roleCode"
           />
         </el-select>
-        <el-dropdown trigger="click" popper-class="workspace-popover" @command="onCommand">
-          <button type="button" class="user workspace-account" aria-label="账号菜单">
+        <el-dropdown ref="accountMenu" trigger="click" popper-class="workspace-popover" @command="onCommand">
+          <button type="button" class="user workspace-account" aria-label="账号菜单" @keydown.esc="accountMenu?.handleClose()">
             <el-avatar :size="28" class="user-avatar">
               {{ (auth.user?.realName || auth.user?.username || '?').slice(0, 1) }}
             </el-avatar>
@@ -61,6 +45,7 @@
 
     <el-main class="main">
       <div ref="workspaceContent" class="workspace-content">
+        <StageStatus v-if="route.path !== ROLE_HOME[auth.currentRole]" class="stage-summary" />
         <nav v-if="collegeModule" class="module-switch" :aria-label="collegeModule.title">
           <strong>{{ collegeModule.title }}</strong>
           <RouterLink v-for="link in collegeModule.links" :key="link.path" :to="link.path"
@@ -77,10 +62,10 @@
 </template>
 
 <script setup lang="ts">
-import SchoolBrand from '@/components/SchoolBrand.vue'
+import type { DropdownInstance } from 'element-plus'
+import StageStatus from '@/components/StageStatus.vue'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Clock } from '@element-plus/icons-vue'
 import { collegeModuleFor } from '@/router/collegeModules'
 import { ROLE_HOME } from '@/config/stages'
 import { useAuthStore } from '@/stores/auth'
@@ -94,39 +79,16 @@ import '@/styles/premium.css'
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const accountMenu = ref<DropdownInstance>()
 const cycleStore = useCycleStore()
 const collegeModule = computed(() => auth.currentRole === 'COLLEGE_ADMIN' ? collegeModuleFor(route.path) : undefined)
 
 const workspaceContent = ref<HTMLElement>()
+let timer: number | undefined
 const switchingRole = ref(false)
 
 watch(() => route.path, () => {
   workspaceContent.value?.parentElement?.scrollTo({ top: 0 })
-})
-
-// 阶段状态
-const now = ref(Date.now())
-let timer: number | undefined
-const STATUS_MAP: Record<string, { label: string; tag: 'success' | 'info' | 'warning' }> = {
-  NOT_STARTED: { label: '未开始', tag: 'warning' },
-  IN_PROGRESS: { label: '进行中', tag: 'success' },
-  COMPLETED: { label: '已结束', tag: 'info' },
-  PAUSED: { label: '已暂停', tag: 'warning' }
-}
-const stageStatusLabel = computed(() => STATUS_MAP[cycleStore.currentStage?.stageStatus || 'NOT_STARTED']?.label || '—')
-const stageTagType = computed(() => STATUS_MAP[cycleStore.currentStage?.stageStatus || 'NOT_STARTED']?.tag || 'info')
-const stageCountdown = computed(() => {
-  const end = cycleStore.currentStage?.endTime ? new Date(cycleStore.currentStage.endTime).getTime() : 0
-  if (!end) return ''
-  const diff = end - now.value
-  if (diff <= 0) return '已结束'
-  const total = Math.floor(diff / 1000)
-  const days = Math.floor(total / 86400)
-  const h = Math.floor((total % 86400) / 3600)
-  const m = Math.floor((total % 3600) / 60)
-  const s = total % 60
-  const hms = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
-  return days > 0 ? `剩余 ${days}天 ${hms}` : `剩余 ${hms}`
 })
 
 function onCommand(command: string) {
@@ -168,8 +130,10 @@ async function onRoleChange(value: string | number | boolean | undefined) {
 
 onMounted(() => {
   auth.refresh().catch(() => undefined)
-  cycleStore.load().catch(() => undefined)
-  timer = window.setInterval(() => { now.value = Date.now() }, 1000)
+  cycleStore.load(true).catch(() => undefined)
+  timer = window.setInterval(() => {
+    if (!document.hidden) cycleStore.load(true).catch(() => undefined)
+  }, 30000)
 })
 onUnmounted(() => { if (timer) window.clearInterval(timer) })
 </script>
@@ -183,39 +147,7 @@ onUnmounted(() => { if (timer) window.clearInterval(timer) })
 .module-switch + :deep(.portal-sheet), .module-switch + :deep(.portal-sheet > .page-header) { border-top-left-radius: 0; border-top-right-radius: 0; }
 .layout { height: 100%; min-width: 0; }
 
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 13px;
-  min-width: 0;
-  padding: 6px 12px 6px 6px;
-  margin-inline-start: -4px;
-  border-radius: 16px;
-  transition: background-color 0.3s var(--lg-ease);
-}
-.brand-text { display: grid; gap: 4px; white-space: nowrap; }
-.brand-name { font-size: 14px; font-weight: 750; letter-spacing: .01em; color: var(--workspace-ink); }
-.brand-sub { font-size: 10px; font-weight: 600; letter-spacing: .14em; color: #a4551f; }
-
-/* 阶段胶囊：白纸 + 发丝边，靠一枚橙色状态点提示「正在进行」 */
-.stage-pill {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  min-width: 0;
-  min-height: 38px;
-  padding: 5px 14px 5px 13px;
-  border: 1px solid #ece2d4;
-  border-radius: 999px;
-  background: linear-gradient(180deg, #ffffff, #fdf8f1);
-  font-size: 13px;
-  color: var(--workspace-ink);
-  box-shadow: 0 1px 2px rgba(66, 45, 28, .05), inset 0 1px 0 #fff;
-}
-.stage-pill-icon { color: var(--workspace-accent); flex: none; font-size: 14px; }
-.stage-pill-label { color: #8b857c; font-size: 11px; letter-spacing: .06em; white-space: nowrap; }
-.stage-pill-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 680; }
-.stage-pill-countdown { padding-inline-start: 10px; border-inline-start: 1px solid #eee3d5; color: #b1591c; font: 600 12px var(--workspace-mono); white-space: nowrap; }
+.stage-summary { margin-bottom: 14px; }
 .topbar-right { display: flex; align-items: center; gap: 10px; flex: none; }
 .role-select { width: 118px; }
 
@@ -239,7 +171,6 @@ onUnmounted(() => { if (timer) window.clearInterval(timer) })
     0 1px 3px rgba(58, 41, 28, 0.05);
   transition: background-color 0.3s var(--lg-ease), box-shadow 0.34s var(--lg-ease);
 }
-.brand:hover { background: rgba(255, 255, 255, 0.45); }
 .user:hover,
 .user[aria-expanded="true"] {
   background-color: rgba(255, 255, 255, 0.66);
@@ -264,24 +195,17 @@ onUnmounted(() => { if (timer) window.clearInterval(timer) })
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-width: none;
+  max-width: var(--portal-width);
   min-width: 0;
   min-height: 100%;
   margin-inline: auto;
 }
-@media (max-width: 1100px) {
-  .brand-text { display: none; }
-}
 @media (max-width: 720px) {
-  .stage-pill { order: 3; flex: 1 0 100%; border-radius: 18px; }
-  .stage-pill-countdown { margin-inline-start: auto; }
   .user-info { display: none; }
-  .brand { padding-inline-end: 0; }
   .main { padding-top: 14px; }
   .main :deep(.el-card__body) { padding: 12px; }
 }
 @media (max-width: 390px) {
-  .stage-pill-countdown { display: none; }
   .role-select { width: 104px; }
 }
 </style>

@@ -128,7 +128,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
+import { ElDatePicker, ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import { collegeApi, listOf } from '@/api/college'
 import CollegeRosterTable from '@/components/CollegeRosterTable.vue'
 import type { CollegeRosterRow, ObjectionItem, PublicationInfo, UserAccount } from '@/types'

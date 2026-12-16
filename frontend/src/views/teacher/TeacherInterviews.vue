@@ -192,7 +192,7 @@
 import { allocationApi } from '@/api/allocation'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElDatePicker, ElMessage, ElMessageBox } from 'element-plus'
 import { labApi, type InterviewRow, type PreferenceRow, type ScorePayload } from '@/api/lab'
 import { interviewVideoApi, meetingStatusLabels, type MeetingSummary } from '@/api/interviewVideo'
 import { appointments, interviewSelection, scoreDimensions as scoreDims, type Evaluation, type ScorePolicy } from '@/api/interviewSelection'

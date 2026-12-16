@@ -14,6 +14,7 @@ logs/
 tmp/
 uploads/
 .screenshots/
+output/playwright/
 backend/data/.store.json
 backend/data/.store.json.bak-*
 backend/data/private-resumes/

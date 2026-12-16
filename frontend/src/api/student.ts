@@ -13,6 +13,7 @@ export interface CurrentStage {
 }
 
 export interface CurrentBatch {
+  writable?: boolean
   id: number
   batchName: string
   academicYear: string

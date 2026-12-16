@@ -1,25 +1,15 @@
-/* ============================================================================
-   高级质感层 —— 在既有橙白体系之上做一次「印刷品 + 建筑感」的升级
-   ----------------------------------------------------------------------------
-   这一层只做视觉，不改任何布局语义：
-   1) 令牌：更深的墨、更暖的纸、更克制的橙（深橙比亮橙更显贵）。
-   2) 纸面：文档卡片从「一片白」变成有厚度、有边界、有呼吸的纸。
-   3) 页头：改成带暖橙渐层与细网格的封面带，标题字号上探到 40px。
-   4) 原子：表格、按钮、标签、提示、空态、分页、弹窗统一到同一套比例。
-   选择器一律带 .workspace-theme .portal-sheet 前缀：SFC 的 scoped 样式是
-   (0,2,0) 且有 [data-v-*]，只有更高特异性才能稳定接管，无需 !important。
-   ========================================================================== */
+/* 工作台主题。登录页保留独立的排版和背景。 */
 
 .workspace-theme {
   /* —— 墨色：不用纯黑，暖灰让大字更有纸感 —— */
   --px-ink: #191b1e;
   --px-ink-2: #2e3236;
   --px-muted: #5f6167;
-  --px-faint: #8b857c;
+  --px-faint: #706963;
 
   /* —— 纸面与描边 —— */
   --px-paper: #fffefc;
-  --px-canvas: #f2ede5;
+  --px-canvas: #f8f6f2;
   --px-line: #e9e1d6;
   --px-line-soft: #f1ebe2;
   --px-line-strong: #d9cdbc;
@@ -37,9 +27,13 @@
     0 50px 90px -60px rgba(66, 45, 28, .3);
 
   --px-radius: 18px;
-  --px-radius-lg: 26px;
+  --px-radius-lg: 22px;
 
-  background-color: var(--px-canvas);
+  --portal-width: 1560px;
+  --workspace-gutter: clamp(14px, 4.5vw, 88px);
+  --workspace-accent: #c54a0b;
+  --workspace-border: var(--px-line);
+  background: radial-gradient(ellipse at 85% 0, #ffead6, transparent 46rem), var(--px-canvas);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -48,7 +42,7 @@
   }
 }
 
-::selection { background: rgba(201, 69, 11, .16); }
+.workspace-theme ::selection { background: rgba(201, 69, 11, .16); }
 
 /* ---------------------------------------------------------------- 1. 纸面 */
 /* 外层留白交给 .student-body，纸本身只负责「厚度」 */
@@ -63,16 +57,15 @@
   box-shadow: var(--px-shadow-sheet);
 }
 
-/* 纸的顶部一道极细的品牌线，收边用，不抢标题 */
-.workspace-theme .portal-sheet::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  height: 3px;
-  border-radius: var(--px-radius-lg) var(--px-radius-lg) 0 0;
-  background: linear-gradient(90deg, var(--px-accent) 0%, var(--px-accent-2) 34%, rgba(248, 182, 120, .5) 62%, transparent 92%);
-  opacity: .9;
-  pointer-events: none;
+.workspace-theme .portal-sheet.portal-home {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(16px, 1.7vw, 26px);
+  border: 0;
+  padding: 0 0 32px;
+  min-height: auto;
+  background: none;
+  box-shadow: none;
 }
 
 /* ------------------------------------------------------------ 2. 封面页头 */
@@ -81,7 +74,7 @@
   isolation: isolate;
   overflow: hidden;
   margin: 0 calc(-1 * var(--sheet-inset)) clamp(16px, 1.8vw, 24px);
-  padding: clamp(26px, 3vw, 44px) var(--sheet-inset) clamp(22px, 2.4vw, 32px);
+  padding: clamp(22px, 2vw, 32px) var(--sheet-inset);
   border: 0;
   border-bottom: 1px solid #ecdfcd;
   border-radius: calc(var(--px-radius-lg) - 1px) calc(var(--px-radius-lg) - 1px) 0 0;
@@ -108,27 +101,20 @@
   opacity: .85;
 }
 
-/* 两道同心细环，替代原来的斜切白光 */
 .workspace-theme .portal-sheet > .page-header::after {
   content: '';
   position: absolute;
-  z-index: -1;
-  top: -168px;
-  right: -104px;
-  width: 460px;
-  height: 460px;
-  border-radius: 50%;
-  background:
-    radial-gradient(circle, transparent 0 33%, rgba(180, 104, 46, .14) 33.2%, transparent 33.8%),
-    radial-gradient(circle, transparent 0 45%, rgba(180, 104, 46, .1) 45.2%, transparent 45.8%),
-    radial-gradient(circle, rgba(255, 255, 255, .5) 0%, rgba(255, 255, 255, 0) 62%);
+  inset: 0;
   pointer-events: none;
+  background: url('/images/campus-line.svg') 84% bottom / auto 125% no-repeat;
+  opacity: .33;
+  z-index: -1;
 }
 
 .workspace-theme .portal-sheet > .page-header :is(h1, .page-title) {
-  margin: 10px 0 0;
+  margin: 0;
   color: var(--px-ink);
-  font-size: clamp(27px, 2.7vw, 40px);
+  font-size: clamp(26px, 2.3vw, 34px);
   font-weight: 800;
   line-height: 1.12;
   letter-spacing: -.035em;
@@ -399,24 +385,6 @@ body:has(.workspace-theme) .el-dialog__body { padding: 20px 22px; }
 }
 .workspace-theme .student-progress .student-timeline li a { gap: 7px; font-size: 13px; color: var(--px-ink-2); }
 .workspace-theme .student-timeline li small { color: var(--px-faint); font-size: 11.5px; }
-/* 首页「当前阶段」横条 */
-.workspace-theme .portal-sheet .stage-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 14px;
-  margin-top: 20px;
-  padding: 12px 16px;
-  border: 1px solid #f0e0cd;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, .66);
-  box-shadow: 0 1px 2px rgba(66, 45, 28, .04);
-  font-size: 13.5px;
-}
-.workspace-theme .portal-sheet .stage-line .stage-label { color: var(--px-faint); font-size: 12px; letter-spacing: .08em; }
-.workspace-theme .portal-sheet .stage-line strong { color: var(--px-ink); font-weight: 700; }
-.workspace-theme .portal-sheet .stage-action { margin-inline-start: auto; font-weight: 650; }
-
 /* 公告折叠区：浅纸卡而不是透明分隔 */
 .workspace-theme .portal-sheet .selection-notices {
   margin-top: 4px;
@@ -503,10 +471,21 @@ body:has(.workspace-theme) .el-dialog__body { padding: 20px 22px; }
 
 /* ----------------------------------------------------------- 8. 响应式 */
 @media (max-width: 720px) {
-  .workspace-theme { --px-radius-lg: 18px; }
+  .workspace-theme { --px-radius-lg: 18px; --workspace-gutter: 12px; }
   .workspace-theme .portal-sheet { padding-bottom: 24px; }
   .workspace-theme .portal-sheet > .page-header { padding-top: 22px; padding-bottom: 20px; }
   .workspace-theme .portal-sheet > .page-header :is(h1, .page-title) { font-size: 25px; letter-spacing: -.02em; }
   .workspace-theme .portal-sheet > .page-header::after { display: none; }
-  .workspace-theme .portal-sheet .el-card__body { padding: 14px 14px; }
+  .workspace-theme .portal-sheet .el-card__body { padding: 14px; }
+  /* 窄屏让整张表一起滚动，避免固定列占满正文宽度。 */
+  .workspace-theme .el-table .el-table__cell:is(.el-table-fixed-column--left, .el-table-fixed-column--right) {
+    position: relative;
+    inset-inline: auto !important;
+    backdrop-filter: none;
+  }
+  .workspace-theme .student-preference { min-inline-size: 0; }
+  .student-preference input[type="file"] { max-width: 100%; }
+  .workspace-theme .portal-sheet .el-form--inline .el-form-item { max-width: 100%; margin-right: 8px; }
+  .workspace-theme .portal-sheet .el-form-item__content { min-width: 0; }
+  .workspace-theme .portal-sheet .el-form-item__content > :is(.el-input, .el-select, .el-date-editor) { max-width: 100%; }
 }

@@ -94,7 +94,7 @@
 
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
-import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
+import { ElDatePicker, ElTimePicker, ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import { collegeApi } from '@/api/college'
 import { mediaApi } from '@/api/media'
 import type { LabView, OpenDaySchedule, PanoramaItem } from '@/types'

@@ -1,16 +1,24 @@
 <template>
   <div class="student-shell workspace-theme" data-role="STUDENT">
-    <WorkspaceNav role="STUDENT">
-      <RouterLink class="student-brand" to="/student/dashboard">
-        <SchoolBrand class="workspace-logo" />
+    <WorkspaceNav @search="accountMenu?.handleClose()" role="STUDENT">
+      <RouterLink v-if="!studentMvp" class="messages" to="/student/messages" aria-label="消息通知">
+        <el-icon><Bell /></el-icon>
       </RouterLink>
-      <div class="student-account">
-        <span class="student-user">{{ auth.user?.username }}</span>
-        <RouterLink v-if="!studentMvp" class="workspace-account" to="/student/messages">消息通知</RouterLink>
-        <RouterLink class="workspace-account" to="/student/profile">个人信息</RouterLink>
-        <RouterLink class="workspace-account" to="/student/help">帮助</RouterLink>
-        <el-button text @click="logout">退出登录</el-button>
-      </div>
+      <el-dropdown ref="accountMenu" trigger="click" popper-class="workspace-popover" @command="onCommand">
+        <button type="button" class="student-menu" aria-label="账号菜单" @keydown.esc="accountMenu?.handleClose()">
+          <el-avatar :size="30">{{ name.slice(0, 1) }}</el-avatar>
+          <span class="account-name">{{ name }}</span>
+          <el-icon><ArrowDown /></el-icon>
+        </button>
+        <template #dropdown>
+          <el-dropdown-menu>
+            <el-dropdown-item disabled>{{ auth.user?.username }} · 学生</el-dropdown-item>
+            <el-dropdown-item divided command="profile">个人信息</el-dropdown-item>
+            <el-dropdown-item command="help">帮助与说明</el-dropdown-item>
+            <el-dropdown-item divided command="logout">退出登录</el-dropdown-item>
+          </el-dropdown-menu>
+        </template>
+      </el-dropdown>
     </WorkspaceNav>
     <div class="student-body">
       <main class="student-main" id="student-content">
@@ -21,7 +29,8 @@
   </div>
 </template>
 <script setup lang="ts">
-import SchoolBrand from '@/components/SchoolBrand.vue'
+import type { DropdownInstance } from 'element-plus'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import WorkspaceNav from '@/components/WorkspaceNav.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -33,18 +42,22 @@ import '@/styles/workspace.css'
 import '@/styles/premium.css'
 
 const auth = useAuthStore()
+const accountMenu = ref<DropdownInstance>()
 const router = useRouter()
 
-function logout() {
+const name = computed(() => auth.user?.realName || auth.user?.username || '学生')
+
+function onCommand(command: string) {
+  if (command !== 'logout') return router.push('/student/' + command)
   auth.logout(true)
   router.replace('/login')
 }
 </script>
 
 <style scoped>
-@media (max-width: 640px) {
-  .student-account { width: 100%; justify-content: space-between; gap: 2px 4px; }
-  .student-account .workspace-account, .student-account .el-button { padding-inline: 4px; }
-  .student-user { padding: 0; }
-}
+.messages { display: grid; place-items: center; color: var(--px-ink); font-size: 19px; width: 36px; height: 40px; }
+.student-menu { display: flex; align-items: center; gap: 8px; background: transparent; border: 0; font: inherit; font-weight: 600; color: var(--px-ink); cursor: pointer; padding: 5px 0; }
+.student-menu .el-avatar { background: linear-gradient(140deg, #f69241, #c84107); }
+.account-name { max-width: 110px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+@media (max-width: 650px) { .account-name { display: none; } }
 </style>

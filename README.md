@@ -16,7 +16,7 @@
 ## 功能概览
 
 - 四种角色独立工作台：学生、实训室教师、实训室组长、学院总负责人。
-- 八阶段：集中宣讲 → 开放日 → 意向填报 → 导师初选与面试 → 拟录取确认 → 内部调剂 → 统筹调剂 → 公示与正式入组。
+- 八阶段：集中宣讲 → 开放日 → 意向填报 → 导师初选与面试 → 拟录取确认 → 分轮补录 → 统筹调剂录取 → 公示与正式入组。
 - 后端 RBAC：角色来自账号数据，忽略伪造 `X-Role`；教师/组长按 `laboratoryId` 做实训室数据隔离。
 - 核心规则：最多 3 个平行志愿、截止自动锁定、单意向自动确认、多意向学生选择、名额释放与递补、调剂去重、防超额/重复录取、公示异议、批量入组。
 - 学院端：批次/阶段、学生、实训室、宣讲、开放日、志愿、面试、拟录取、确认、空缺、候选、内部/跨室调剂、安置、最终名单、公示、统计、日志。
@@ -115,7 +115,7 @@ cd backend
 # MYSQL_PASSWORD=你的密码
 # MYSQL_DATABASE=lab_match
 
-npm run db:init    # 新建库表或执行至 v12 的增量迁移（可重复执行）
+npm run db:init    # 新建库表或按编号执行目录中的增量迁移（可重复执行）
 npm run db:check   # 检查连接与各表数据量
 npm start          # /api/health 的 data.storage 应返回 mysql
 ```
@@ -157,6 +157,7 @@ node scripts/verify-secrets.js
 
 ## 文档
 
+- [四端工作台与项目交接记录](docs/WORKSPACE_HANDOFF.md)
 - [部署说明](docs/DEPLOYMENT.md)
 - [最终验收报告](docs/FINAL_ACCEPTANCE_REPORT.md)
 - [需求符合度审查报告](docs/REQUIREMENTS_AUDIT.md)
